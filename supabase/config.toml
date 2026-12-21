@@ -1,0 +1,14 @@
+# Supabase CLI project configuration.
+# Link this repository to a hosted project with:
+#   supabase link --project-ref <your-project-ref>
+#   supabase db push
+
+project_id = "vericordon"
+
+[db]
+major_version = 15
+port = 54322
+shadow_port = 54320
+
+[realtime]
+enabled = true

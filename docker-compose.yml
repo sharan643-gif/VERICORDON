@@ -1,0 +1,161 @@
+# VeriCordon local production-style stack:
+#   web (5173) + api (4000) + gateway (4010) + redis + opa + local chain (8545)
+#
+# The primary database is Supabase (external). Set SUPABASE_URL,
+# SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY and DATABASE_URL in .env first.
+#
+#   docker compose up --build
+#
+# Dashboard: http://localhost:5173
+# API:       http://localhost:4000
+# Gateway:   http://localhost:4010/mcp
+# Chain RPC: http://localhost:8545
+
+name: vericordon
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  opa:
+    image: openpolicyagent/opa:1.23.3
+    command:
+      - run
+      - --server
+      - --addr=0.0.0.0:8181
+      - --log-level=error
+      - /policies/vericordon.rego
+    volumes:
+      - ./infrastructure/opa/policies:/policies:ro
+    ports:
+      - "8181:8181"
+    healthcheck:
+      test: ["CMD", "/opa", "version"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  chain:
+    image: ghcr.io/foundry-rs/foundry:stable
+    entrypoint: ["/bin/sh", "/chain-entrypoint.sh"]
+    working_dir: /contracts
+    environment:
+      CHAIN_ID: "31337"
+      DATA_DIR: /data
+      DEPLOYER_PRIVATE_KEY: ${DEPLOYER_PRIVATE_KEY:-0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80}
+    volumes:
+      - ./contracts:/contracts
+      - ./infrastructure/docker/chain-entrypoint.sh:/chain-entrypoint.sh:ro
+      - vericordon-data:/data
+    ports:
+      - "8545:8545"
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /data/deployments.json && cast chain-id --rpc-url http://127.0.0.1:8545 >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+    command: ["node", "--import", "tsx", "apps/api/src/server.ts"]
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "4000"
+      WEB_ORIGIN: http://localhost:5173
+      # Supabase project settings (required in production mode).
+      SUPABASE_URL: ${SUPABASE_URL:?Set SUPABASE_URL in .env}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:?Set SUPABASE_ANON_KEY in .env}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?Set SUPABASE_SERVICE_ROLE_KEY in .env}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL (Supabase Postgres connection string) in .env}
+      VERICORDON_DATA_DIR: /data
+      # Local default only. Change MASTER_KEY and INTERNAL_SERVICE_TOKEN for any real deployment.
+      MASTER_KEY: ${MASTER_KEY:-0000000000000000000000000000000000000000000000000000000000000001}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-vc_compose_internal_token_change_me}
+      OPA_URL: http://opa:8181
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GATEWAY_PUBLIC_URL: http://localhost:4010
+      CHAIN_ID: "31337"
+      CHAIN_RPC_URL: http://chain:8545
+      CHAIN_RELAYER_PRIVATE_KEY: ${DEPLOYER_PRIVATE_KEY:-0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80}
+    volumes:
+      - vericordon-data:/data
+    ports:
+      - "4000:4000"
+    depends_on:
+      opa:
+        condition: service_healthy
+      chain:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+    command: ["node", "--import", "tsx", "apps/gateway/src/server.ts"]
+    environment:
+      NODE_ENV: production
+      GATEWAY_HOST: 0.0.0.0
+      GATEWAY_PORT: "4010"
+      VERICORDON_API_URL: http://api:4000
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-vc_compose_internal_token_change_me}
+      WEB_ORIGIN: http://localhost:5173
+    ports:
+      - "4010:4010"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4010/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  vericordon-data:

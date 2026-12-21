@@ -1,0 +1,42 @@
+{
+  "name": "vericordon",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "VeriCordon - task-scoped cryptographic authorization and runtime security for AI agents.",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "cli"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:api": "npm run dev -w @vericordon/api",
+    "dev:gateway": "npm run dev -w @vericordon/gateway",
+    "dev:web": "npm run dev -w @vericordon/web",
+    "build": "npm run build -w @vericordon/web",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "seed": "tsx scripts/seed.ts",
+    "example:filesystem": "tsx examples/filesystem-agent/index.ts",
+    "chain:local": "node scripts/chain-local.mjs",
+    "chain:deploy": "node scripts/chain-local.mjs --deploy-only",
+    "contracts:build": "node scripts/contracts.mjs build",
+    "contracts:test": "node scripts/contracts.mjs test",
+    "test": "node scripts/run-tests.mjs",
+    "test:unit": "node scripts/run-tests.mjs unit",
+    "test:integration": "node scripts/run-tests.mjs integration",
+    "test:security": "node scripts/run-tests.mjs security",
+    "test:e2e": "node scripts/run-tests.mjs e2e"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "concurrently": "^9.1.2",
+    "playwright-core": "^1.66.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

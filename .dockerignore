@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+data
+.tools
+.git
+.github
+apps/web/dist
+contracts/out
+contracts/cache
+contracts/broadcast
+tests
+docs/screenshots
+*.log
+.env
+.env.local

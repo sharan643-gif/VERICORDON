@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.local
+data/
+.tools/
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+*.log
+.DS_Store
+test-results/
+playwright-report/

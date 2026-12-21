@@ -1,0 +1,21 @@
+{
+  "name": "@vericordon/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "vericordon": "./bin/vericordon.mjs"
+  },
+  "main": "./src/index.ts",
+  "scripts": {
+    "vericordon": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@vericordon/crypto": "0.1.0",
+    "@vericordon/receipt-verifier": "0.1.0",
+    "@vericordon/sdk": "0.1.0",
+    "@vericordon/shared": "0.1.0",
+    "commander": "^12.1.0",
+    "tsx": "^4.19.2"
+  }
+}
